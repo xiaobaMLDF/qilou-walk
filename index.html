@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>骑楼老街步行导航</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIINfQ3ynhDckZLqjMZbMZqkC6Zk8n2s+fE=" crossorigin="">
+  <style>
+    :root{--blue:#1976d2;--deep:#0f4c81;--ink:#183247;--muted:#6b7f8f;--line:#dbe7ef;--bg:#f4f8fb;--white:#fff;--shadow:0 8px 28px rgba(27,74,109,.14)}
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+    .app{height:100%;display:grid;grid-template-columns:360px 1fr;grid-template-rows:1fr}
+    .panel{position:relative;z-index:500;display:flex;flex-direction:column;min-width:0;background:var(--white);box-shadow:var(--shadow)}
+    .brand{padding:20px 20px 14px;background:linear-gradient(135deg,#0f5f9d,#2498dd);color:#fff}.brand h1{margin:0 0 7px;font-size:23px;letter-spacing:.04em}.brand p{margin:0;font-size:13px;opacity:.88}
+    .toolbar{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+    .select-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:13px;color:var(--muted)}
+    .text-btn{border:0;background:none;color:var(--blue);font:inherit;cursor:pointer;padding:5px 0}.text-btn:hover{text-decoration:underline}
+    .actions{display:grid;grid-template-columns:1fr auto;gap:8px}.btn{min-height:44px;border:0;border-radius:10px;padding:0 18px;font-size:15px;font-weight:700;cursor:pointer;transition:.15s}.btn:active{transform:scale(.98)}.btn-primary{color:#fff;background:var(--blue);box-shadow:0 5px 14px rgba(25,118,210,.28)}.btn-primary:hover{background:#1268bd}.btn-secondary{color:var(--deep);background:#eaf3f9}.btn:disabled{opacity:.48;cursor:not-allowed;box-shadow:none}
+    .summary{display:none;margin-top:10px;padding:9px 11px;border-radius:8px;background:#edf8f2;color:#28704d;font-size:13px;line-height:1.5}.summary.show{display:block}
+    .poi-list{flex:1;overflow:auto;padding:8px 10px 14px;overscroll-behavior:contain}.poi-item{display:grid;grid-template-columns:26px 32px 1fr;align-items:center;gap:7px;padding:9px 7px;border-radius:10px;cursor:pointer;transition:.15s}.poi-item:hover{background:#f0f7fc}.poi-item.selected{background:#e7f3fc}.poi-item input{width:20px;height:20px;margin:0;accent-color:var(--blue);cursor:pointer}.poi-number{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#e5f1fb;color:var(--deep);font-size:12px;font-weight:800}.poi-name{font-size:14px;font-weight:650;line-height:1.3}.poi-category{display:inline-block;margin-top:3px;font-size:11px;color:var(--muted)}
+    footer{padding:8px 12px 10px;border-top:1px solid var(--line);text-align:center;color:#8294a2;font-size:11px;line-height:1.5}
+    .map-wrap{position:relative;min-width:0;min-height:0}#map{width:100%;height:100%;background:#dbe9ef}.map-note{position:absolute;z-index:450;top:12px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:20px;background:rgba(255,255,255,.93);box-shadow:0 3px 12px rgba(28,66,94,.16);font-size:12px;color:#557083;white-space:nowrap;pointer-events:none}
+    .poi-marker{display:grid;place-items:center;width:30px;height:30px;border:3px solid #fff;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:800;box-shadow:0 3px 8px rgba(13,71,120,.42)}.poi-marker.active{background:#ef6c35;transform:scale(1.12)}
+    .order-marker{display:grid;place-items:center;width:23px;height:23px;border:2px solid #fff;border-radius:50%;background:#ef6c35;color:#fff;font-size:11px;font-weight:900;box-shadow:0 2px 6px rgba(92,45,20,.35)}
+    .leaflet-popup-content-wrapper{border-radius:12px}.popup h3{margin:0 0 7px;font-size:16px;color:var(--deep)}.popup p{margin:3px 0;color:#536b7b}.popup .tag{display:inline-block;padding:2px 7px;border-radius:9px;background:#e7f3fc;color:var(--blue);font-size:11px}
+    .route-sketch{position:absolute;z-index:450;right:14px;bottom:20px;width:190px;max-height:240px;padding:10px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:var(--shadow);display:none}.route-sketch.show{display:block}.route-sketch h3{font-size:12px;margin:0 0 7px;color:var(--deep)}#routeSvg{display:block;width:100%;height:auto;max-height:190px}
+    .error{padding:18px;color:#a33;font-size:14px;line-height:1.6}
+    @media(max-width:720px){body{overflow:hidden}.app{grid-template-columns:1fr;grid-template-rows:55vh 45vh}.map-wrap{grid-row:1}.panel{grid-row:2;box-shadow:0 -5px 24px rgba(27,74,109,.16)}.brand{display:none}.toolbar{padding:9px 12px 8px}.select-row{margin-bottom:6px}.actions{grid-template-columns:1fr auto}.btn{min-height:42px}.poi-list{padding-top:4px}.poi-item{padding:7px 5px}.poi-name{font-size:13px}footer{display:none}.route-sketch{right:8px;bottom:8px;width:150px;max-height:185px;padding:8px}.route-sketch h3{margin-bottom:4px}.map-note{top:8px}.leaflet-control-zoom{margin-top:44px!important}}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="panel" aria-label="地点选择">
+      <header class="brand"><h1>骑楼老街步行导航</h1><p>挑选想去的地方，为你规划顺路走法</p></header>
+      <section class="toolbar">
+        <div class="select-row"><span>已选 <strong id="selectedCount">0</strong> 个地点</span><button class="text-btn" id="toggleAll" type="button">全选</button></div>
+        <div class="actions"><button class="btn btn-primary" id="makeRoute" type="button" disabled>生成路线</button><button class="btn btn-secondary" id="clearRoute" type="button">清空路线</button></div>
+        <div class="summary" id="summary" aria-live="polite"></div>
+      </section>
+      <section class="poi-list" id="poiList" aria-label="地点清单"><div class="error">正在加载地点…</div></section>
+      <footer>v1.0 · 数据收集：小王 | 开发：Codex + 小满</footer>
+    </aside>
+    <section class="map-wrap">
+      <div id="map" aria-label="骑楼老街地图"></div>
+      <div class="map-note">点击标记查看详情 · 勾选地点生成路线</div>
+      <aside class="route-sketch" id="routeSketch"><h3>步行顺序示意</h3><svg id="routeSvg" viewBox="0 0 170 100" role="img" aria-label="路线顺序示意图"></svg></aside>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+  (() => {
+    'use strict';
+    const CENTER=[20.0411,110.3414], SPEED=80;
+    const map=L.map('map',{zoomControl:true}).setView(CENTER,16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap 贡献者'}).addTo(map);
+    const listEl=document.getElementById('poiList'), countEl=document.getElementById('selectedCount');
+    const makeBtn=document.getElementById('makeRoute'), clearBtn=document.getElementById('clearRoute');
+    const summary=document.getElementById('summary'), sketch=document.getElementById('routeSketch'), svg=document.getElementById('routeSvg');
+    let pois=[], markers=new Map(), routeLayer=null, orderLayer=L.layerGroup().addTo(map);
+
+    function seededPosition(id){
+      const angle=((id*137.508)%360)*Math.PI/180;
+      const radius=.001+(((id*73)%101)/100)*.002;
+      return [CENTER[0]+Math.sin(angle)*radius,CENTER[1]+Math.cos(angle)*radius];
+    }
+    function icon(id,active=false){return L.divIcon({className:'',html:`<span class="poi-marker${active?' active':''}">${id}</span>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-15]})}
+    function orderIcon(n){return L.divIcon({className:'',html:`<span class="order-marker">${n}</span>`,iconSize:[23,23],iconAnchor:[11,11]})}
+    function escapeHtml(value){const d=document.createElement('div');d.textContent=value??'';return d.innerHTML}
+    function selected(){return pois.filter(p=>document.getElementById(`poi-${p.id}`)?.checked)}
+    function syncSelection(){
+      const chosen=selected(), ids=new Set(chosen.map(p=>p.id)); countEl.textContent=chosen.length; makeBtn.disabled=chosen.length<2;
+      pois.forEach(p=>{markers.get(p.id)?.setIcon(icon(p.id,ids.has(p.id)));document.querySelector(`[data-id="${p.id}"]`)?.classList.toggle('selected',ids.has(p.id))});
+      document.getElementById('toggleAll').textContent=chosen.length===pois.length?'取消全选':'全选';
+    }
+    function renderList(){
+      listEl.innerHTML=pois.map(p=>`<label class="poi-item" data-id="${p.id}"><input id="poi-${p.id}" type="checkbox" aria-label="选择 ${escapeHtml(p.name)}"><span class="poi-number">${p.id}</span><span><span class="poi-name">${escapeHtml(p.name)}</span><span class="poi-category">${escapeHtml(p.category)}</span></span></label>`).join('');
+      listEl.addEventListener('change',e=>{if(e.target.matches('input[type=checkbox]'))syncSelection()});
+    }
+    function addMarkers(){
+      pois.forEach(p=>{
+        const m=L.marker([p.lat,p.lng],{icon:icon(p.id),title:`${p.id}. ${p.name}`}).addTo(map);
+        m.bindPopup(`<article class="popup"><h3>${p.id}. ${escapeHtml(p.name)}</h3><p><span class="tag">${escapeHtml(p.category)}</span></p><p>${escapeHtml(p.address)}</p></article>`);
+        m.on('click',()=>{document.querySelector(`[data-id="${p.id}"]`)?.scrollIntoView({behavior:'smooth',block:'center'})}); markers.set(p.id,m);
+      });
+    }
+    function distance(a,b){
+      const R=6371000, p1=a.lat*Math.PI/180, p2=b.lat*Math.PI/180, dp=(b.lat-a.lat)*Math.PI/180, dl=(b.lng-a.lng)*Math.PI/180;
+      const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h));
+    }
+    function greedyRoute(points){
+      const remaining=[...points].sort((a,b)=>a.id-b.id), route=[remaining.shift()];
+      while(remaining.length){const cur=route.at(-1);let best=0;for(let i=1;i<remaining.length;i++)if(distance(cur,remaining[i])<distance(cur,remaining[best]))best=i;route.push(remaining.splice(best,1)[0])}return route;
+    }
+    function drawSketch(route){
+      const h=Math.max(80,Math.ceil(route.length/5)*38+22);svg.setAttribute('viewBox',`0 0 170 ${h}`);
+      const pts=route.map((p,i)=>({x:15+(i%5)*35,y:18+Math.floor(i/5)*38,n:i+1}));
+      let path='';pts.forEach((p,i)=>{if(!i)path=`M${p.x} ${p.y}`;else{const prev=pts[i-1];path+=prev.y===p.y?` L${p.x} ${p.y}`:` L${prev.x+12} ${prev.y+12} L${p.x} ${p.y}`}});
+      svg.innerHTML=`<path d="${path}" fill="none" stroke="#1976d2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`+pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="11" fill="#ef6c35" stroke="white" stroke-width="2"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="10" font-weight="800" fill="white">${p.n}</text>`).join('');sketch.classList.add('show');
+    }
+    function clearRoute(keepSelection=false){if(routeLayer){map.removeLayer(routeLayer);routeLayer=null}orderLayer.clearLayers();summary.classList.remove('show');summary.textContent='';sketch.classList.remove('show');svg.innerHTML='';if(!keepSelection){document.querySelectorAll('.poi-list input').forEach(x=>x.checked=false);syncSelection();map.setView(CENTER,16)}}
+    function generateRoute(){
+      const chosen=selected();if(chosen.length<2)return;clearRoute(true);const route=greedyRoute(chosen), latlngs=route.map(p=>[p.lat,p.lng]);
+      routeLayer=L.polyline(latlngs,{color:'#1976d2',weight:5,opacity:.9,lineCap:'round',lineJoin:'round'}).addTo(map);
+      route.forEach((p,i)=>L.marker([p.lat,p.lng],{icon:orderIcon(i+1),interactive:false,zIndexOffset:800}).addTo(orderLayer));
+      const meters=route.slice(1).reduce((sum,p,i)=>sum+distance(route[i],p),0), minutes=Math.max(1,Math.ceil(meters/SPEED));
+      summary.innerHTML=`共 <strong>${route.length}</strong> 站 · 约 <strong>${meters>=1000?(meters/1000).toFixed(1)+' 公里':Math.round(meters)+' 米'}</strong> · 步行约 <strong>${minutes} 分钟</strong>`;summary.classList.add('show');drawSketch(route);map.fitBounds(routeLayer.getBounds(),{padding:[55,55]});
+    }
+    document.getElementById('toggleAll').addEventListener('click',()=>{const all=selected().length===pois.length;document.querySelectorAll('.poi-list input').forEach(x=>x.checked=!all);syncSelection()});
+    makeBtn.addEventListener('click',generateRoute);clearBtn.addEventListener('click',()=>clearRoute(false));
+    // 加载路网图层
+    fetch('./roads.geojson').then(r=>{if(!r.ok)throw new Error();return r.json()}).then(geojson=>{
+      L.geoJSON(geojson,{style:f=>{
+        const hw=f.properties.highway||'';
+        const styles={residential:{color:'#aaa',weight:2},tertiary:{color:'#999',weight:2.5},secondary:{color:'#888',weight:3},footway:{color:'#b8d4b0',weight:1.8,dashArray:'6 4'},pedestrian:{color:'#b8d4b0',weight:2.2},service:{color:'#bbb',weight:1.5},unclassified:{color:'#aaa',weight:1.8}};
+        return styles[hw]||{color:'#aaa',weight:1.5};
+      }}).addTo(map);
+    }).catch(()=>{});
+    // 加载 POI 数据
+    fetch('./poi-data.json').then(r=>{if(!r.ok)throw new Error(`HTTP ${r.status}`);return r.json()}).then(data=>{
+      pois=data.pois.map(p=>{const pos=p.lat!=null&&p.lng!=null?[p.lat,p.lng]:seededPosition(p.id);return {...p,lat:pos[0],lng:pos[1]}}).sort((a,b)=>a.id-b.id);renderList();addMarkers();syncSelection();
+    }).catch(err=>{listEl.innerHTML=`<div class="error">地点数据加载失败。请通过本地静态服务器打开页面，并确认 poi-data.json 与 index.html 位于同一目录。<br><small>${escapeHtml(err.message)}</small></div>`});
+    window.addEventListener('resize',()=>map.invalidateSize());
+  })();
+  </script>
+</body>
+</html>
